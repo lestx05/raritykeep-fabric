@@ -1,0 +1,71 @@
+name: Feature request
+description: Propose a focused improvement to Rarity Keep.
+title: "[Feature]: "
+labels:
+  - enhancement
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Explain the player or server-administration problem and how the proposal fits selective keep-inventory behavior.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight check
+      options:
+        - label: I searched open and closed issues for this request.
+          required: true
+        - label: I checked whether item IDs, tags, or a custom dimension profile already solve the use case.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What player or administrator need would this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe rules, priority, configuration, UI, and failure handling precisely.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and data impact
+      description: Consider dedicated servers, existing configuration, saved pending stacks, dimensions, Trinkets, and death-inventory mods.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe tags, datapacks, configuration changes, or different designs considered.
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Expected technical impact
+      options:
+        - Configuration or documentation only
+        - Death and respawn behavior
+        - Client configuration screen
+        - Dedicated-server behavior
+        - External mod compatibility
+        - Unsure
+    validations:
+      required: true
+  - type: upload
+    id: references
+    attributes:
+      label: Optional mockups or references
+      description: Upload concise supporting material. Do not upload copyrighted game files.
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow the project's [Code of Conduct](https://github.com/lestx05/raritykeep-fabric/blob/main/CODE_OF_CONDUCT.md).
+          required: true

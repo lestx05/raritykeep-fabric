@@ -1,0 +1,158 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Resolve and validate release version
+        id: release
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          semver_pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+([0-9A-Za-z-]+)(\.[0-9A-Za-z-]+)*)?$'
+
+          if [[ ! "$tag" =~ $semver_pattern ]]; then
+            echo "Invalid Semantic Version release tag: $tag" >&2
+            exit 1
+          fi
+
+          version="${tag#v}"
+          tagged_commit="$(git rev-list -n 1 "$tag")"
+          project_version="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          minecraft_version="$(sed -n 's/^minecraft_version=//p' gradle.properties)"
+          if [[ "$version" != "$project_version" ]]; then
+            echo "Tag $tag does not match mod_version=$project_version" >&2
+            exit 1
+          fi
+
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$tagged_commit" refs/remotes/origin/main; then
+            echo "Tagged commit $tagged_commit is not contained in main." >&2
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$tagged_commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "minecraft_version=$minecraft_version" >> "$GITHUB_OUTPUT"
+          echo "jar=build/libs/raritykeep-$version.jar" >> "$GITHUB_OUTPUT"
+
+      - name: Build release JAR
+        run: ./gradlew build --warning-mode fail
+
+      - name: Smoke-test dedicated server bootstrap
+        run: python3 scripts/smoke_test_server.py
+
+      - name: Verify release asset
+        shell: bash
+        env:
+          RELEASE_JAR: ${{ steps.release.outputs.jar }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          test -f "$RELEASE_JAR"
+          unzip -t "$RELEASE_JAR"
+          unzip -l "$RELEASE_JAR" | grep -q 'LICENSE_raritykeep'
+
+          embedded_version="$(
+            unzip -p "$RELEASE_JAR" fabric.mod.json |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])'
+          )"
+          if [[ "$embedded_version" != "$RELEASE_VERSION" ]]; then
+            echo "JAR version $embedded_version does not match $RELEASE_VERSION" >&2
+            exit 1
+          fi
+
+          sha256sum "$RELEASE_JAR" | sed 's#  .*/#  #' > SHA256SUMS.txt
+
+      - name: Prepare curated release notes
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          python3 scripts/extract_release_notes.py \
+            CHANGELOG.md \
+            "$RELEASE_VERSION" \
+            > RELEASE_NOTES.md
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          MINECRAFT_VERSION: ${{ steps.release.outputs.minecraft_version }}
+          RELEASE_JAR: ${{ steps.release.outputs.jar }}
+        run: |
+          release_create_flags=()
+          release_edit_flags=(--draft=false)
+          version_without_build_metadata="${RELEASE_VERSION%%+*}"
+          if [[ "$version_without_build_metadata" == *-* ]]; then
+            release_create_flags+=(--prerelease)
+            release_edit_flags+=(--prerelease --latest=false)
+          else
+            release_create_flags+=(--latest)
+            release_edit_flags+=(--prerelease=false --latest)
+          fi
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for asset_path in "$RELEASE_JAR" SHA256SUMS.txt; do
+              asset_name="${asset_path##*/}"
+              local_digest="sha256:$(sha256sum "$asset_path" | cut -d' ' -f1)"
+              remote_digest="$(
+                gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
+                  --jq ".assets[] | select(.name == \"$asset_name\") | .digest"
+              )"
+
+              if [[ -z "$remote_digest" ]]; then
+                gh release upload "$RELEASE_TAG" "$asset_path" \
+                  --repo "$GITHUB_REPOSITORY"
+              elif [[ "$remote_digest" != "$local_digest" ]]; then
+                echo "Published asset $asset_name has a different SHA-256 digest." >&2
+                exit 1
+              fi
+            done
+
+            gh release edit "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "lestx's Rarity Keep $RELEASE_TAG - Minecraft $MINECRAFT_VERSION (Fabric)" \
+              --notes-file RELEASE_NOTES.md \
+              "${release_edit_flags[@]}"
+            exit 0
+          fi
+
+          gh release create "$RELEASE_TAG" "$RELEASE_JAR" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$RELEASE_COMMIT" \
+            --verify-tag \
+            --title "lestx's Rarity Keep $RELEASE_TAG - Minecraft $MINECRAFT_VERSION (Fabric)" \
+            --notes-file RELEASE_NOTES.md \
+            "${release_create_flags[@]}"

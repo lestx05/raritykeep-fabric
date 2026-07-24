@@ -1,120 +1,175 @@
 # lestx's Rarity Keep
 
-lestx's Rarity Keep is a Fabric mod for Minecraft 26.2 that applies a configurable partial keep-inventory on death.
+[![Build](https://github.com/lestx05/raritykeep-fabric/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/lestx05/raritykeep-fabric/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/lestx05/raritykeep-fabric?display_name=tag&sort=semver)](https://github.com/lestx05/raritykeep-fabric/releases/latest)
+[![License: CC0-1.0](https://img.shields.io/github/license/lestx05/raritykeep-fabric)](LICENSE)
 
-Instead of preserving the whole inventory, it evaluates each stack and decides whether it should stay with the player based on:
+lestx's Rarity Keep is an open-source Fabric mod for Minecraft Java Edition
+26.2. It provides a configurable, selective alternative to vanilla
+`keepInventory`: matching items stay with a player after death while everything
+else follows the normal death-drop flow.
 
-- item rarity
-- enchantments
-- customization signals such as names, lore, trims, patterns, or extra data
-- keep lists with item IDs or tags
-- drop lists with item IDs or tags
-- the dimension where the player died
-- supported external equipment slots such as Trinkets slots
+## Features
 
-## Rule Priority
+- Keeps items by rarity, enchantment, customization, exact item ID, or item tag.
+- Supports separate profiles for the Overworld, Nether, End, and custom
+  dimensions.
+- Gives explicit `drop` entries priority over every configurable keep rule.
+- Respects vanilla destroy-on-death effects such as Curse of Vanishing.
+- Restores kept stacks to their original slots whenever possible.
+- Persists pending stacks across a disconnect or normal server restart before
+  respawn.
+- Falls back safely to another main-inventory slot or a world drop when the
+  original slot is occupied.
+- Integrates with supported external equipment slots through Trinkets Updated.
+- Provides a Cloth Config screen through Mod Menu for local and integrated
+  server configuration.
 
-The rule order is:
+## Compatibility
 
-1. vanilla destroy-on-death enchantments such as Curse of Vanishing
-2. `drop`
-3. `keep`
-4. rarity
-5. enchanted
-6. customized
+| Mod version | Minecraft | Java | Status |
+| --- | --- | --- | --- |
+| 1.1.x | 26.2 | 25 or newer | Current |
 
-If nothing matches, the item drops normally.
+Required dependencies:
 
-## Death and Respawn Flow
+- Fabric Loader 0.19.3 or newer
+- Fabric API 0.155.2+26.2 or a newer compatible 26.2 build
+- Cloth Config 26.2.155 or newer
 
-When a player dies, the mod:
+Optional integrations:
 
-1. scans the full inventory
-2. removes the stacks that should be kept
-3. stores them in persistent player data until restoration is confirmed
+- Mod Menu 20.x for the configuration screen
+- Trinkets Updated 4.1.0-beta.3+26.2 for external equipment slots
 
-When the player respawns, the mod:
+The Minecraft 26.2 build is not compatible with Minecraft 1.21.x. Do not keep
+multiple Rarity Keep JARs in the same `mods` directory.
 
-1. tries to put each kept stack back in its original slot
-2. falls back to merging or using an empty main-inventory slot if the original one is occupied
-3. drops the item at the respawn position if there is no free space
+## Installation
 
-Pending stacks survive a disconnect or normal server restart while the death screen is open and are retried after reconnecting.
+1. Install Fabric Loader for Minecraft 26.2.
+2. Install compatible Fabric API and Cloth Config builds.
+3. Download the Rarity Keep runtime JAR for your Minecraft version.
+4. Place the JAR and required dependencies in the instance or server `mods`
+   directory.
+5. Add Mod Menu or Trinkets Updated only when their integrations are wanted.
 
-This means lestx's Rarity Keep does not enable vanilla full `keepInventory`; it performs its own selective restore.
+For multiplayer, install Rarity Keep on the dedicated server because the server
+owns death and inventory state. A connecting client does not need the mod unless
+it also uses Rarity Keep in a local or integrated-server world. The Mod Menu
+screen cannot edit a remote server's configuration.
+
+## Downloads
+
+Maintainer-built versions are published through
+[GitHub Releases](https://github.com/lestx05/raritykeep-fabric/releases).
+Download `raritykeep-<version>.jar`; files containing `-sources` are development
+artifacts and are not needed to play.
+
+Every automated GitHub Release includes `SHA256SUMS.txt` so the runtime JAR can
+be verified after download.
 
 ## Configuration
 
-The config file is created at `config/raritykeep.json`.
+The configuration is created at `config/raritykeep.json`. Dedicated-server
+administrators must edit the file on the server and restart the server process
+for the new values to be read.
 
-The in-game Cloth Config screen supports:
-
-- `minecraft:overworld`
-- `minecraft:the_nether`
-- `minecraft:the_end`
-
-Custom dimensions are supported through exact IDs in JSON under `customDimensions`.
-
-The Mod Menu screen edits the local/integrated-server config. On a dedicated multiplayer server, edit the server's `config/raritykeep.json`; client-side changes cannot alter the remote server.
-
-### Default Behavior
-
-Each vanilla profile defaults to:
-
-```json
-{
-  "profileEnabled": true,
-  "keepByRarity": true,
-  "keepRarities": ["RARE", "EPIC"],
-  "keepEnchanted": true,
-  "keepCustomized": false,
-  "keep": [],
-  "drop": []
-}
-```
-
-By default, the mod keeps:
+The default profile keeps:
 
 - `RARE` items
 - `EPIC` items
 - enchanted items
 
-## Built-In Tag
+Rule priority is:
 
-lestx's Rarity Keep ships with `#raritykeep:relics`, which contains:
+1. vanilla destroy-on-death effects
+2. explicit `drop` entries
+3. explicit `keep` entries
+4. configured rarity
+5. enchanted items
+6. customized items
 
-- `minecraft:dragon_egg`
-- `minecraft:elytra`
-- `minecraft:nether_star`
-- `minecraft:totem_of_undying`
-- `minecraft:enchanted_golden_apple`
-- `minecraft:beacon`
+If no rule matches, the item drops normally. The built-in
+`#raritykeep:relics` tag can be used in a keep list for common high-value
+vanilla items.
 
-## Dependencies
+See the [configuration guide](docs/CONFIGURATION.md) for the complete schema,
+dimension examples, item and tag syntax, recovery behavior, and compatibility
+notes.
 
-- Java 25
-- Fabric Loader 0.19.3 or newer
-- Fabric API for Minecraft 26.2
-- Cloth Config 26.2
-- optional Mod Menu integration on the client
-- optional Trinkets Updated integration
+## Compatibility notes
 
-## Compatibility
+Rarity Keep is built and tested with Trinkets Updated 4.1.0-beta.3+26.2.
+Matching equipped items are captured before Trinkets applies its death behavior
+and are restored to their original external slot when that slot becomes
+available.
 
-lestx's Rarity Keep supports Trinkets Updated 4.1.x on Minecraft 26.2. Equipped items that match your keep rules are removed before Trinkets performs its death drops, then restored to their original Trinkets slot on respawn when possible.
+Mods that independently copy, retain, or restore death inventories—such as
+grave, corpse, soulbound, or inventory-backup mods—can overlap with Rarity
+Keep. Test the exact combination in a disposable world before enabling it on an
+existing server.
 
-Mods that independently copy or restore death inventories (for example grave or soulbound systems) can overlap with these rules. Test the exact combination before using it on an existing world.
+Vanilla `keepInventory` takes precedence. When that gamerule is enabled, Rarity
+Keep does not remove or restore any stacks.
 
-## Building
+## Reporting issues
 
-Use JDK 25 and run:
+Use the structured
+[issue chooser](https://github.com/lestx05/raritykeep-fabric/issues/new/choose)
+for reproducible bugs, mod-compatibility problems, feature requests, and usage
+questions.
 
-```shell
+Before reporting a problem:
+
+1. Confirm the Minecraft, Rarity Keep, Fabric Loader, Fabric API, Cloth Config,
+   Java, and optional integration versions.
+2. Remove duplicate or incompatible Rarity Keep JARs.
+3. Reproduce with the smallest practical mod set.
+4. Preserve `latest.log`, any crash report, the relevant sanitized
+   `raritykeep.json`, and the exact mod list.
+5. Search open and closed issues for the same behavior.
+
+Do not disclose a vulnerability in a public issue. Follow the
+[security policy](SECURITY.md) instead.
+
+## Building from source
+
+Development requires Java 25. Clone the repository and run:
+
+```bash
 ./gradlew build
 ```
 
-The distributable JAR is written to `build/libs/`.
+On Windows PowerShell or Command Prompt:
 
-## License
+```powershell
+.\gradlew.bat build
+```
 
-This project is available under the CC0 license.
+The runtime and sources JARs are generated in `build/libs/`. The dedicated
+server bootstrap check can be run separately:
+
+```bash
+python3 scripts/smoke_test_server.py
+```
+
+## Project policies
+
+- [Contributing guide](CONTRIBUTING.md)
+- [Support policy](SUPPORT.md)
+- [Security policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Changelog](CHANGELOG.md)
+- [Release process](docs/RELEASING.md)
+
+Rarity Keep code and original documentation are dedicated to the public domain
+under [CC0 1.0 Universal](LICENSE). The
+[Code of Conduct](CODE_OF_CONDUCT.md) contains adapted Contributor Covenant
+text under the separate license stated in that file.
+
+## Disclaimer
+
+This is an unofficial Minecraft mod. It is not approved by or associated with
+Mojang Studios, Microsoft, FabricMC, Shedaniel, TerraformersMC, PB4, or
+Modrinth. Minecraft is a trademark of Microsoft Corporation.

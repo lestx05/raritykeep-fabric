@@ -6,6 +6,24 @@ plugins {
 version = project.mod_version
 group = project.maven_group
 
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	mods {
+		"raritykeep" {
+			sourceSet sourceSets.main
+		}
+	}
+
+	runs {
+		server {
+			runDir providers.gradleProperty("raritykeep.runDir").getOrElse("run")
+		}
+	}
+}
+
 repositories {
 	maven {
 		url = "https://maven.shedaniel.me/"
@@ -46,19 +64,19 @@ tasks.withType(JavaCompile).configureEach {
 
 java {
 	withSourcesJar()
-
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
+def licenseProjectName = project.name
+tasks.withType(Jar).configureEach {
+	inputs.property "licenseProjectName", licenseProjectName
 
 	from("LICENSE") {
-		rename { "${it}_${projectName}"}
+		rename { "${it}_${licenseProjectName}" }
 	}
 }
+
 publishing {
 	publications {
 		create("mavenJava", MavenPublication) {

@@ -1,22 +1,33 @@
-# gradle
+# Gradle
 
 .gradle/
 build/
 out/
 classes/
 
-# eclipse
+# Fabric Loom
+
+run/
+run-smoke/
+remappedSrc/
+
+# Python
+
+__pycache__/
+*.py[cod]
+
+# Eclipse
 
 *.launch
 
-# idea
+# IntelliJ IDEA
 
 .idea/
 *.iml
 *.ipr
 *.iws
 
-# vscode
+# Visual Studio Code
 
 .settings/
 .vscode/
@@ -24,15 +35,12 @@ bin/
 .classpath
 .project
 
-# macos
+# Operating systems
 
 *.DS_Store
+Thumbs.db
 
-# fabric
-
-run/
-
-# java
+# Java diagnostics
 
 hs_err_*.log
 replay_*.log

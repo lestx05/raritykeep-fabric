@@ -1,0 +1,146 @@
+name: Bug report
+description: Report reproducible broken behavior in Rarity Keep.
+title: "[Bug]: "
+labels:
+  - bug
+  - needs-triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Complete the required fields and remove secrets, private addresses, and unrelated player data from uploads.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched open and closed issues for this problem.
+          required: true
+        - label: I am using the latest Rarity Keep release compatible with my Minecraft version.
+          required: true
+        - label: I removed duplicate or incompatible Rarity Keep JARs.
+          required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Rarity Keep version
+      description: Use the version shown in the JAR name or Mods screen.
+      placeholder: "1.1.0+26.2"
+    validations:
+      required: true
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft version
+      placeholder: "26.2"
+    validations:
+      required: true
+  - type: input
+    id: loader-api-version
+    attributes:
+      label: Fabric Loader and Fabric API versions
+      placeholder: "Loader 0.19.3; Fabric API 0.155.2+26.2"
+    validations:
+      required: true
+  - type: input
+    id: cloth-java-version
+    attributes:
+      label: Cloth Config and Java versions
+      placeholder: "Cloth Config 26.2.155; OpenJDK 25.0.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Single-player or integrated server
+        - Dedicated server with Rarity Keep on the server only
+        - Dedicated server with Rarity Keep on server and client
+        - Client connected to another server
+    validations:
+      required: true
+  - type: input
+    id: operating-system
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, Ubuntu 24.04, macOS 15, etc."
+    validations:
+      required: true
+  - type: input
+    id: dimension-item
+    attributes:
+      label: Death dimension and affected item
+      placeholder: "minecraft:the_nether; minecraft:elytra"
+    validations:
+      required: true
+  - type: dropdown
+    id: keep-inventory
+    attributes:
+      label: Vanilla keepInventory setting
+      options:
+        - "false"
+        - "true"
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: What happened?
+      description: Describe the observed inventory, world-drop, or respawn behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Include the shortest numbered sequence and whether the inventory or original slot was full.
+      placeholder: |
+        1. Configure ...
+        2. Place ... in slot ...
+        3. Die in ...
+        4. Disconnect or respawn ...
+        5. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Relevant sanitized configuration
+      description: Paste only the affected profile. Remove private server information.
+      render: json
+  - type: dropdown
+    id: minimal-profile
+    attributes:
+      label: Minimal-profile result
+      description: Test with only Rarity Keep, Fabric API, Cloth Config, and dependencies needed for the affected integration.
+      options:
+        - The issue still occurs
+        - The issue does not occur
+        - I could not perform this test
+    validations:
+      required: true
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: Attach a mod list or paste a short list. Mention Trinkets, grave, corpse, soulbound, or inventory-backup mods explicitly.
+  - type: upload
+    id: diagnostics
+    attributes:
+      label: Logs, crash reports, screenshots, or video
+      description: Upload relevant files after removing tokens, private addresses, and unrelated player data.
+  - type: checkboxes
+    id: conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow the project's [Code of Conduct](https://github.com/lestx05/raritykeep-fabric/blob/main/CODE_OF_CONDUCT.md).
+          required: true

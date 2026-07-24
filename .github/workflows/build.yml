@@ -1,25 +1,45 @@
 name: build
-on: [pull_request, push]
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: checkout repository
+      - name: Checkout repository
         uses: actions/checkout@v6
-      - name: validate gradle wrapper
+
+      - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
-      - name: setup jdk
+
+      - name: Set up Java 25
         uses: actions/setup-java@v5
         with:
-          java-version: '25'
-          distribution: 'microsoft'
-      - name: make gradle wrapper executable
-        run: chmod +x ./gradlew
-      - name: build
-        run: ./gradlew build
-      - name: capture build artifacts
+          java-version: "25"
+          distribution: temurin
+          cache: gradle
+
+      - name: Build
+        run: ./gradlew build --warning-mode fail
+
+      - name: Validate changelog release notes
+        shell: bash
+        run: |
+          version="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          python3 scripts/extract_release_notes.py CHANGELOG.md "$version" >/dev/null
+
+      - name: Smoke-test dedicated server bootstrap
+        run: python3 scripts/smoke_test_server.py
+
+      - name: Upload mod artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Artifacts
-          path: build/libs/
+          name: raritykeep
+          path: build/libs/*.jar
+          if-no-files-found: error

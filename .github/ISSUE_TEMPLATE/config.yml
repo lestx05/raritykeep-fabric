@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/lestx05/raritykeep-fabric/security/advisories/new
+    about: Do not disclose vulnerabilities in a public issue.
+  - name: Read the configuration guide
+    url: https://github.com/lestx05/raritykeep-fabric/blob/main/docs/CONFIGURATION.md
+    about: Check rule priority, dimension profiles, examples, and recovery behavior.
+  - name: Download an official release
+    url: https://github.com/lestx05/raritykeep-fabric/releases
+    about: Download verified release JARs and check supported Minecraft versions.
