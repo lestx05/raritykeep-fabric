@@ -1,0 +1,39 @@
+{
+	"schemaVersion": 1,
+	"id": "raritykeep",
+	"version": "${version}",
+	"name": "lestx's Rarity Keep",
+	"description": "Configurable partial keep-inventory by rarity, enchantments, customization, lists, and dimension.",
+	"authors": [
+		"lestx"
+	],
+	"contact": {
+		"sources": "https://github.com/lestx05/raritykeep-fabric",
+		"issues": "https://github.com/lestx05/raritykeep-fabric/issues"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/raritykeep/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.lestx.rarity.keep.RarityKeepMod"
+		],
+		"modmenu": [
+			"com.lestx.rarity.keep.client.RarityKeepModMenuCompat"
+		]
+	},
+	"mixins": [
+		"raritykeep.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*",
+		"cloth-config": ">=26.2.155"
+	},
+	"suggests": {
+		"modmenu": "*",
+		"trinkets": "*"
+	}
+}
