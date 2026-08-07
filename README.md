@@ -1,8 +1,8 @@
 # lestx's Rarity Keep
 
-[![Build](https://github.com/lestx05/raritykeep-fabric/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/lestx05/raritykeep-fabric/actions/workflows/build.yml)
+[![Build](https://github.com/lestx05/raritykeep-fabric/actions/workflows/build.yml/badge.svg)](https://github.com/lestx05/raritykeep-fabric/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/lestx05/raritykeep-fabric?display_name=tag&sort=semver)](https://github.com/lestx05/raritykeep-fabric/releases/latest)
-[![License: CC0-1.0](https://img.shields.io/github/license/lestx05/raritykeep-fabric)](LICENSE)
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC--BY--NC--SA--4.0-blue)](LICENSE)
 
 lestx's Rarity Keep is an open-source Fabric mod for Minecraft Java Edition
 26.2. It provides a configurable, selective alternative to vanilla
@@ -12,8 +12,9 @@ else follows the normal death-drop flow.
 ## Features
 
 - Keeps items by rarity, enchantment, customization, exact item ID, or item tag.
-- Supports separate profiles for the Overworld, Nether, End, and custom
-  dimensions.
+- Uses one set of rules for every dimension by default, including modded ones.
+- Optionally switches to separate profiles for the Overworld, Nether, End, and
+  named custom dimensions.
 - Gives explicit `drop` entries priority over every configurable keep rule.
 - Respects vanilla destroy-on-death effects such as Curse of Vanishing.
 - Restores kept stacks to their original slots whenever possible.
@@ -29,7 +30,7 @@ else follows the normal death-drop flow.
 
 | Mod version | Minecraft | Java | Status |
 | --- | --- | --- | --- |
-| 1.1.x | 26.2 | 25 or newer | Current |
+| 1.2.x | 26.2 | 25 or newer | Current |
 
 Required dependencies:
 
@@ -163,9 +164,13 @@ python3 scripts/smoke_test_server.py
 - [Changelog](CHANGELOG.md)
 - [Release process](docs/RELEASING.md)
 
-Rarity Keep code and original documentation are dedicated to the public domain
-under [CC0 1.0 Universal](LICENSE). The
-[Code of Conduct](CODE_OF_CONDUCT.md) contains adapted Contributor Covenant
+Rarity Keep code and original documentation are licensed under
+[CC BY-NC-SA 4.0](LICENSE). You may share and adapt the mod with attribution,
+for non-commercial purposes, and derivative works must carry the same licence.
+Releases up to and including 1.1.0+26.2 were published under CC0 1.0 Universal;
+that dedication is irrevocable and still applies to those versions.
+
+The [Code of Conduct](CODE_OF_CONDUCT.md) contains adapted Contributor Covenant
 text under the separate license stated in that file.
 
 ## Disclaimer

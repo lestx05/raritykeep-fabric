@@ -85,10 +85,14 @@ before merging.
 
 ## Licensing
 
-The project code and original documentation are dedicated to the public domain
-under [CC0 1.0 Universal](LICENSE). Unless a file states otherwise, submitting a
-contribution means you have the right to provide it and agree to offer it under
-the same CC0 dedication and fallback terms.
+The project code and original documentation are licensed under
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](LICENSE)
+(CC BY-NC-SA 4.0). Unless a file states otherwise, submitting a contribution
+means you have the right to provide it and agree to offer it under those same
+terms.
+
+Releases up to and including 1.1.0+26.2 were published under CC0 1.0 Universal.
+That dedication is irrevocable and continues to apply to those versions.
 
 The [Code of Conduct](CODE_OF_CONDUCT.md) contains adapted text under the
 separate license stated in that file.

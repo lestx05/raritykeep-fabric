@@ -19,16 +19,20 @@ public final class RarityKeepConfigManager {
 		.setPrettyPrinting()
 		.create();
 	private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("raritykeep.json");
-	private static RarityKeepConfig config = RarityKeepConfig.createDefault();
+
+	// Read once per item on death, so it is a plain volatile read rather than a monitor. Writers are
+	// still synchronized; volatile is only here to publish a fully-normalized config to the server
+	// thread when the config screen saves from the client thread in singleplayer.
+	private static volatile RarityKeepConfig config = RarityKeepConfig.createDefault();
 
 	private RarityKeepConfigManager() {
 	}
 
-	public static synchronized RarityKeepConfig getConfig() {
+	public static RarityKeepConfig getConfig() {
 		return config;
 	}
 
-	public static synchronized Path getConfigPath() {
+	public static Path getConfigPath() {
 		return CONFIG_PATH;
 	}
 
@@ -41,7 +45,20 @@ public final class RarityKeepConfigManager {
 
 		try (Reader reader = Files.newBufferedReader(CONFIG_PATH, StandardCharsets.UTF_8)) {
 			RarityKeepConfig loadedConfig = GSON.fromJson(reader, RarityKeepConfig.class);
-			config = loadedConfig == null ? RarityKeepConfig.createDefault() : loadedConfig.normalize();
+			if (loadedConfig == null) {
+				config = RarityKeepConfig.createDefault();
+				writeConfig(config);
+				return;
+			}
+
+			// Only rewrite when upgrading. A config written by a newer build is left on disk as-is
+			// rather than being clobbered with this build's older shape.
+			boolean migrated = loadedConfig.configVersion < RarityKeepConfig.CURRENT_VERSION;
+			config = loadedConfig.migrate().normalize();
+			if (migrated) {
+				RarityKeepMod.LOGGER.info("Migrated RarityKeep config to version {}", RarityKeepConfig.CURRENT_VERSION);
+				writeConfig(config);
+			}
 		} catch (Exception exception) {
 			RarityKeepMod.LOGGER.error("Failed to load RarityKeep config at {}", CONFIG_PATH, exception);
 			config = RarityKeepConfig.createDefault();
@@ -52,7 +69,9 @@ public final class RarityKeepConfigManager {
 	}
 
 	public static synchronized void save(RarityKeepConfig newConfig) {
-		config = (newConfig == null ? RarityKeepConfig.createDefault() : newConfig).normalize();
+		RarityKeepConfig resolvedConfig = newConfig == null ? RarityKeepConfig.createDefault() : newConfig;
+		resolvedConfig.configVersion = RarityKeepConfig.CURRENT_VERSION;
+		config = resolvedConfig.normalize();
 		writeConfig(config);
 	}
 

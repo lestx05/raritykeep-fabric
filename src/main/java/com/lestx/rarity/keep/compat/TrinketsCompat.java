@@ -1,7 +1,7 @@
 package com.lestx.rarity.keep.compat;
 
-import com.lestx.rarity.keep.KeepRules;
-import com.lestx.rarity.keep.RarityKeepMod;
+import com.lestx.rarity.keep.KeepCapture;
+import com.lestx.rarity.keep.RarityKeepConfig;
 import com.lestx.rarity.keep.SavedCompatStack;
 import eu.pb4.trinkets.api.TrinketAttachment;
 import eu.pb4.trinkets.api.TrinketInventory;
@@ -12,8 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 public final class TrinketsCompat implements ExternalSlotCompat {
-	public static final String MOD_ID = "trinkets";
-	private static final String COMPAT_ID = "trinkets";
+	private static final String COMPAT_ID = ExternalSlotCompatManager.TRINKETS_ID;
 
 	@Override
 	public String id() {
@@ -21,42 +20,22 @@ public final class TrinketsCompat implements ExternalSlotCompat {
 	}
 
 	@Override
-	public void capture(ServerPlayer player, List<SavedCompatStack> capturedStacks) {
+	public void capture(
+		ServerPlayer player,
+		RarityKeepConfig.DimensionProfile profile,
+		List<SavedCompatStack> capturedStacks
+	) {
 		TrinketAttachment attachment = TrinketsApi.getAttachment(player);
 
 		for (Map.Entry<String, TrinketInventory> entry : attachment.getInventories().entrySet()) {
 			String slotId = entry.getKey();
-			TrinketInventory inventory = entry.getValue();
-			boolean changed = false;
-
-			for (int index = 0; index < inventory.getContainerSize(); index++) {
-				ItemStack stack = inventory.getItem(index);
-				if (stack.isEmpty()) {
-					continue;
-				}
-
-				KeepRules.KeepResult result = KeepRules.evaluate(player, stack);
-				String fullSlotKey = toSlotKey(slotId, index);
-				RarityKeepMod.debug(() -> "trinket check " + player.getScoreboardName() + " in "
-					+ player.level().dimension().identifier()
-					+ " @" + fullSlotKey
-					+ " -> " + KeepRules.describeStack(stack)
-					+ " => " + result.reason());
-
-				if (!result.keep()) {
-					continue;
-				}
-
-				ItemStack removedStack = inventory.removeItemNoUpdate(index);
-				if (!removedStack.isEmpty()) {
-					capturedStacks.add(new SavedCompatStack(COMPAT_ID, fullSlotKey, removedStack));
-					changed = true;
-				}
-			}
-
-			if (changed) {
-				inventory.setChanged();
-			}
+			KeepCapture.capture(
+				player,
+				profile,
+				entry.getValue(),
+				slotId + "@",
+				(slot, stack) -> capturedStacks.add(new SavedCompatStack(COMPAT_ID, toSlotKey(slotId, slot), stack))
+			);
 		}
 	}
 

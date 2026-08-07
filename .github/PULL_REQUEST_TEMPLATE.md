@@ -27,4 +27,5 @@
 - [ ] I added a user-visible entry under `Unreleased` in `CHANGELOG.md`.
 - [ ] I did not include generated JARs, worlds, logs, credentials, private
       server data, or copied Minecraft source.
-- [ ] I have the right to submit this work under the project's CC0 terms.
+- [ ] I have the right to submit this work under the project's CC BY-NC-SA 4.0
+      terms.
