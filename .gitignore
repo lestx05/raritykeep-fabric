@@ -40,6 +40,10 @@ bin/
 *.DS_Store
 Thumbs.db
 
+# Claude Code
+
+.claude/
+
 # Java diagnostics
 
 hs_err_*.log

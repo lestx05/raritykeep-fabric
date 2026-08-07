@@ -4,7 +4,7 @@ contact_links:
     url: https://github.com/lestx05/raritykeep-fabric/security/advisories/new
     about: Do not disclose vulnerabilities in a public issue.
   - name: Read the configuration guide
-    url: https://github.com/lestx05/raritykeep-fabric/blob/main/docs/CONFIGURATION.md
+    url: https://github.com/lestx05/raritykeep-fabric/blob/HEAD/docs/CONFIGURATION.md
     about: Check rule priority, dimension profiles, examples, and recovery behavior.
   - name: Download an official release
     url: https://github.com/lestx05/raritykeep-fabric/releases
