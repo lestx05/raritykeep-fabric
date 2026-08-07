@@ -34,7 +34,7 @@ python scripts\smoke_test_server.py
 Confirm that:
 
 - the build and dedicated-server bootstrap test pass;
-- the runtime and sources JARs contain the CC0 dedication;
+- the runtime and sources JARs contain the CC BY-NC-SA 4.0 license text;
 - the runtime JAR contains the expected `fabric.mod.json`;
 - the death and respawn matrix in `docs/CONFIGURATION.md` has been checked when
   gameplay behavior changed;
