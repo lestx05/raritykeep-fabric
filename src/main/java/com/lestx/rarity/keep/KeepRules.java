@@ -1,14 +1,15 @@
 package com.lestx.rarity.keep;
 
-import java.util.List;
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -16,57 +17,82 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.gamerules.GameRules;
 
 public final class KeepRules {
+	private static final KeepResult EMPTY = new KeepResult(false, "empty");
+	private static final KeepResult DESTROY_ON_DEATH = new KeepResult(false, "destroy_on_death");
+	private static final KeepResult DROP_LIST = new KeepResult(false, "drop_list");
+	private static final KeepResult KEEP_LIST = new KeepResult(true, "keep_list");
+	private static final KeepResult ENCHANTED = new KeepResult(true, "enchanted");
+	private static final KeepResult CUSTOMIZED = new KeepResult(true, "customized");
+	private static final KeepResult NO_MATCH = new KeepResult(false, "no_match");
+	private static final Map<Rarity, KeepResult> RARITY_RESULTS = buildRarityResults();
+
+	/**
+	 * Components that describe wear and tear rather than customization. Everything else present in a
+	 * stack's component patch counts as customized, which means modded components are covered for free
+	 * instead of needing to be listed one by one.
+	 */
+	private static final Set<DataComponentType<?>> UNCUSTOMIZED_COMPONENTS = Set.of(
+		DataComponents.DAMAGE,
+		DataComponents.REPAIR_COST,
+		DataComponents.ENCHANTMENTS,
+		DataComponents.STORED_ENCHANTMENTS
+	);
+
 	private KeepRules() {
 	}
 
-	public static KeepResult evaluate(ServerPlayer player, ItemStack stack) {
-		if (stack.isEmpty()) {
-			return new KeepResult(false, "empty");
-		}
-
+	/**
+	 * The profile governing this player's death, or null when RarityKeep should let vanilla handle it.
+	 * Resolve this once per death and hand it to {@link #evaluate(RarityKeepConfig.DimensionProfile, ItemStack)}
+	 * rather than re-resolving it for every stack.
+	 */
+	public static RarityKeepConfig.DimensionProfile activeProfile(ServerPlayer player) {
 		RarityKeepConfig config = RarityKeepConfigManager.getConfig();
 		if (!config.enabled) {
-			return new KeepResult(false, "mod_disabled");
+			return null;
 		}
 
 		RarityKeepConfig.DimensionProfile profile = config.getProfile(player.level().dimension());
-		if (profile == null) {
-			return new KeepResult(false, "dimension_unconfigured");
+		if (profile == null || !profile.profileEnabled) {
+			return null;
 		}
 
-		if (!profile.profileEnabled) {
-			return new KeepResult(false, "profile_disabled");
+		return profile;
+	}
+
+	public static KeepResult evaluate(RarityKeepConfig.DimensionProfile profile, ItemStack stack) {
+		if (stack.isEmpty()) {
+			return EMPTY;
 		}
 
 		if (EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-			return new KeepResult(false, "destroy_on_death");
+			return DESTROY_ON_DEATH;
 		}
 
-		if (matchesList(stack, profile.drop)) {
-			return new KeepResult(false, "drop_list");
+		// One registry lookup per stack, reused by both list checks.
+		Identifier stackId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+
+		if (profile.matchesDropList(stack, stackId)) {
+			return DROP_LIST;
 		}
 
-		if (matchesList(stack, profile.keep)) {
-			return new KeepResult(true, "keep_list");
+		if (profile.matchesKeepList(stack, stackId)) {
+			return KEEP_LIST;
 		}
 
-		if (profile.keepByRarity && matchesRarity(stack, profile.keepRarities)) {
-			return new KeepResult(true, "rarity_" + stack.getRarity().name().toLowerCase(Locale.ROOT));
+		if (profile.keepByRarity && profile.matchesRarity(stack.getRarity())) {
+			return RARITY_RESULTS.get(stack.getRarity());
 		}
 
 		if (profile.keepEnchanted && isEnchanted(stack)) {
-			return new KeepResult(true, "enchanted");
+			return ENCHANTED;
 		}
 
 		if (profile.keepCustomized && isCustomized(stack)) {
-			return new KeepResult(true, "customized");
+			return CUSTOMIZED;
 		}
 
-		return new KeepResult(false, "no_match");
-	}
-
-	public static boolean shouldKeep(ServerPlayer player, ItemStack stack) {
-		return evaluate(player, stack).keep();
+		return NO_MATCH;
 	}
 
 	public static boolean isVanillaKeepInventoryEnabled(ServerPlayer player) {
@@ -78,25 +104,13 @@ public final class KeepRules {
 		return itemId + " x" + stack.getCount();
 	}
 
-	private static boolean matchesRarity(ItemStack stack, List<String> rarityNames) {
-		Rarity rarity = stack.getRarity();
-
-		for (String rarityName : rarityNames) {
-			try {
-				if (rarity == Rarity.valueOf(rarityName.toUpperCase(Locale.ROOT))) {
-					return true;
-				}
-			} catch (IllegalArgumentException ignored) {
-				// Ignore invalid enum names in config.
-			}
-		}
-
-		return false;
+	private static boolean isEnchanted(ItemStack stack) {
+		return stack.isEnchanted() || stack.hasNonDefault(DataComponents.STORED_ENCHANTMENTS);
 	}
 
-	private static boolean matchesList(ItemStack stack, List<String> entries) {
-		for (String entry : entries) {
-			if (matchesEntry(stack, entry)) {
+	private static boolean isCustomized(ItemStack stack) {
+		for (Map.Entry<DataComponentType<?>, ?> entry : stack.getComponentsPatch().entrySet()) {
+			if (!UNCUSTOMIZED_COMPONENTS.contains(entry.getKey())) {
 				return true;
 			}
 		}
@@ -104,77 +118,13 @@ public final class KeepRules {
 		return false;
 	}
 
-	private static boolean matchesEntry(ItemStack stack, String rawEntry) {
-		String entry = rawEntry.trim();
-		if (entry.startsWith("#")) {
-			Identifier tagId = Identifier.tryParse(entry.substring(1));
-			if (tagId == null) {
-				return false;
-			}
-
-			TagKey<Item> tagKey = TagKey.create(BuiltInRegistries.ITEM.key(), tagId);
-			return stack.is(tagKey);
+	private static Map<Rarity, KeepResult> buildRarityResults() {
+		EnumMap<Rarity, KeepResult> results = new EnumMap<>(Rarity.class);
+		for (Rarity rarity : Rarity.values()) {
+			results.put(rarity, new KeepResult(true, "rarity_" + rarity.name().toLowerCase(Locale.ROOT)));
 		}
 
-		Identifier itemId = Identifier.tryParse(entry);
-		if (itemId == null) {
-			return false;
-		}
-
-		return BuiltInRegistries.ITEM.getOptional(itemId)
-			.map(stack::is)
-			.orElse(false);
-	}
-
-	private static boolean isEnchanted(ItemStack stack) {
-		return stack.isEnchanted() || stack.hasNonDefault(DataComponents.STORED_ENCHANTMENTS);
-	}
-
-	private static boolean isCustomized(ItemStack stack) {
-		return stack.getCustomName() != null
-			|| stack.hasNonDefault(DataComponents.ITEM_NAME)
-			|| stack.hasNonDefault(DataComponents.LORE)
-			|| stack.hasNonDefault(DataComponents.RARITY)
-			|| stack.hasNonDefault(DataComponents.ATTRIBUTE_MODIFIERS)
-			|| stack.hasNonDefault(DataComponents.ENCHANTMENT_GLINT_OVERRIDE)
-			|| stack.hasNonDefault(DataComponents.UNBREAKABLE)
-			|| stack.hasNonDefault(DataComponents.CAN_PLACE_ON)
-			|| stack.hasNonDefault(DataComponents.CAN_BREAK)
-			|| stack.hasNonDefault(DataComponents.TRIM)
-			|| stack.hasNonDefault(DataComponents.BANNER_PATTERNS)
-			|| stack.hasNonDefault(DataComponents.POT_DECORATIONS)
-			|| stack.hasNonDefault(DataComponents.DYED_COLOR)
-			|| stack.hasNonDefault(DataComponents.BASE_COLOR)
-			|| stack.hasNonDefault(DataComponents.MAP_COLOR)
-			|| stack.hasNonDefault(DataComponents.MAP_ID)
-			|| stack.hasNonDefault(DataComponents.MAP_DECORATIONS)
-			|| stack.hasNonDefault(DataComponents.CUSTOM_MODEL_DATA)
-			|| stack.hasNonDefault(DataComponents.ITEM_MODEL)
-			|| stack.hasNonDefault(DataComponents.TOOLTIP_STYLE)
-			|| stack.hasNonDefault(DataComponents.POTION_CONTENTS)
-			|| stack.hasNonDefault(DataComponents.POTION_DURATION_SCALE)
-			|| stack.hasNonDefault(DataComponents.SUSPICIOUS_STEW_EFFECTS)
-			|| stack.hasNonDefault(DataComponents.CHARGED_PROJECTILES)
-			|| stack.hasNonDefault(DataComponents.BUNDLE_CONTENTS)
-			|| stack.hasNonDefault(DataComponents.FIREWORK_EXPLOSION)
-			|| stack.hasNonDefault(DataComponents.FIREWORKS)
-			|| stack.hasNonDefault(DataComponents.CUSTOM_DATA)
-			|| stack.hasNonDefault(DataComponents.BLOCK_ENTITY_DATA)
-			|| stack.hasNonDefault(DataComponents.ENTITY_DATA)
-			|| stack.hasNonDefault(DataComponents.BUCKET_ENTITY_DATA)
-			|| stack.hasNonDefault(DataComponents.BLOCK_STATE)
-			|| stack.hasNonDefault(DataComponents.BEES)
-			|| stack.hasNonDefault(DataComponents.LOCK)
-			|| stack.hasNonDefault(DataComponents.CONTAINER)
-			|| stack.hasNonDefault(DataComponents.CONTAINER_LOOT)
-			|| stack.hasNonDefault(DataComponents.WRITTEN_BOOK_CONTENT)
-			|| stack.hasNonDefault(DataComponents.WRITABLE_BOOK_CONTENT)
-			|| stack.hasNonDefault(DataComponents.PROFILE)
-			|| stack.hasNonDefault(DataComponents.INSTRUMENT)
-			|| stack.hasNonDefault(DataComponents.JUKEBOX_PLAYABLE)
-			|| stack.hasNonDefault(DataComponents.RECIPES)
-			|| stack.hasNonDefault(DataComponents.LODESTONE_TRACKER)
-			|| stack.hasNonDefault(DataComponents.NOTE_BLOCK_SOUND);
+		return results;
 	}
 
 	public record KeepResult(boolean keep, String reason) {

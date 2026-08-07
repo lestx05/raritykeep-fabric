@@ -12,10 +12,8 @@ public record SavedCompatStack(String compatId, String slotKey, ItemStack stack)
 	).apply(instance, SavedCompatStack::new));
 
 	public SavedCompatStack {
+		// The only mutable part of this record is defended here, so instances are safe to share and
+		// callers never need a copy of their own.
 		stack = stack.copy();
-	}
-
-	public SavedCompatStack copy() {
-		return new SavedCompatStack(this.compatId, this.slotKey, this.stack.copy());
 	}
 }

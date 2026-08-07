@@ -11,10 +11,8 @@ public record SavedInventoryStack(int slot, ItemStack stack) {
 	).apply(instance, SavedInventoryStack::new));
 
 	public SavedInventoryStack {
+		// The only mutable part of this record is defended here, so instances are safe to share and
+		// callers never need a copy of their own.
 		stack = stack.copy();
-	}
-
-	public SavedInventoryStack copy() {
-		return new SavedInventoryStack(this.slot, this.stack.copy());
 	}
 }

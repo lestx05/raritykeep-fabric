@@ -1,8 +1,9 @@
 package com.lestx.rarity.keep.mixin;
 
+import com.lestx.rarity.keep.KeepCapture;
 import com.lestx.rarity.keep.KeepRules;
 import com.lestx.rarity.keep.PlayerKeepData;
-import com.lestx.rarity.keep.RarityKeepConfigManager;
+import com.lestx.rarity.keep.RarityKeepConfig;
 import com.lestx.rarity.keep.RarityKeepMod;
 import com.lestx.rarity.keep.SavedCompatStack;
 import com.lestx.rarity.keep.SavedInventoryStack;
@@ -48,48 +49,35 @@ public abstract class ServerPlayerEntityMixin implements PlayerKeepData {
 	private void rarityKeep$captureSavedInventory(DamageSource damageSource, CallbackInfo ci) {
 		ServerPlayer player = (ServerPlayer) (Object) this;
 
-		if (!RarityKeepConfigManager.getConfig().enabled || player.isSpectator() || KeepRules.isVanillaKeepInventoryEnabled(player)) {
+		if (player.isSpectator() || KeepRules.isVanillaKeepInventoryEnabled(player)) {
 			return;
 		}
 
-		Inventory inventory = player.getInventory();
-		int previousInventoryCount = this.rarityKeep$savedInventory.size();
+		// Resolved once per death instead of once per stack.
+		RarityKeepConfig.DimensionProfile profile = KeepRules.activeProfile(player);
+		if (profile == null) {
+			return;
+		}
+
+		int capturedInventoryCount = KeepCapture.capture(
+			player,
+			profile,
+			player.getInventory(),
+			"slot ",
+			(slot, stack) -> this.rarityKeep$savedInventory.add(new SavedInventoryStack(slot, stack))
+		);
+
 		int previousCompatCount = this.rarityKeep$savedCompatStacks.size();
-
-		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-			ItemStack stack = inventory.getItem(slot);
-			if (stack.isEmpty()) {
-				continue;
-			}
-
-			KeepRules.KeepResult result = KeepRules.evaluate(player, stack);
-			RarityKeepMod.debug(() -> "death check " + player.getScoreboardName() + " in "
-				+ player.level().dimension().identifier()
-				+ " -> " + KeepRules.describeStack(stack)
-				+ " => " + result.reason());
-
-			if (!result.keep()) {
-				continue;
-			}
-
-			ItemStack removedStack = inventory.removeItemNoUpdate(slot);
-			if (!removedStack.isEmpty()) {
-				this.rarityKeep$savedInventory.add(new SavedInventoryStack(slot, removedStack));
-			}
-		}
-
-		ExternalSlotCompatManager.capture(player, this.rarityKeep$savedCompatStacks);
-
-		int capturedInventoryCount = this.rarityKeep$savedInventory.size() - previousInventoryCount;
+		ExternalSlotCompatManager.capture(player, profile, this.rarityKeep$savedCompatStacks);
 		int capturedCompatCount = this.rarityKeep$savedCompatStacks.size() - previousCompatCount;
-		if (capturedInventoryCount > 0) {
-			inventory.setChanged();
-			RarityKeepMod.debug(() -> "saved " + capturedInventoryCount + " stacks for " + player.getScoreboardName());
-		}
 
 		if (capturedCompatCount > 0) {
 			this.rarityKeep$compatRestorePasses = 0;
-			RarityKeepMod.debug(() -> "saved " + capturedCompatCount + " external-slot stacks for " + player.getScoreboardName());
+		}
+
+		if (capturedInventoryCount > 0 || capturedCompatCount > 0) {
+			RarityKeepMod.debug(() -> "saved " + capturedInventoryCount + " inventory and "
+				+ capturedCompatCount + " external-slot stacks for " + player.getScoreboardName());
 		}
 	}
 
@@ -126,18 +114,24 @@ public abstract class ServerPlayerEntityMixin implements PlayerKeepData {
 
 		ValueInput savedData = input.childOrEmpty(rarityKeep$PERSISTED_DATA_KEY);
 		for (SavedInventoryStack savedStack : savedData.listOrEmpty(rarityKeep$INVENTORY_KEY, SavedInventoryStack.CODEC)) {
-			this.rarityKeep$savedInventory.add(savedStack.copy());
+			this.rarityKeep$savedInventory.add(savedStack);
 		}
 
 		for (SavedCompatStack savedStack : savedData.listOrEmpty(rarityKeep$COMPAT_KEY, SavedCompatStack.CODEC)) {
-			this.rarityKeep$savedCompatStacks.add(savedStack.copy());
+			this.rarityKeep$savedCompatStacks.add(savedStack);
 		}
 	}
 
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void rarityKeep$restoreAfterReconnect(CallbackInfo ci) {
+		// Runs for every player on every tick, so the two field reads that are almost always false
+		// come first and nothing else is touched in the common case.
+		if (this.rarityKeep$savedInventory.isEmpty() && this.rarityKeep$savedCompatStacks.isEmpty()) {
+			return;
+		}
+
 		ServerPlayer player = (ServerPlayer) (Object) this;
-		if (player.isAlive() && (!this.rarityKeep$savedInventory.isEmpty() || !this.rarityKeep$savedCompatStacks.isEmpty())) {
+		if (player.isAlive()) {
 			this.rarityKeep$restoreSavedStacks(player);
 		}
 	}
@@ -147,12 +141,10 @@ public abstract class ServerPlayerEntityMixin implements PlayerKeepData {
 		List<SavedInventoryStack> inventoryStacks,
 		List<SavedCompatStack> compatStacks
 	) {
-		for (SavedInventoryStack stack : inventoryStacks) {
-			this.rarityKeep$savedInventory.add(stack.copy());
-		}
-		for (SavedCompatStack stack : compatStacks) {
-			this.rarityKeep$savedCompatStacks.add(stack.copy());
-		}
+		// Both record types defend their ItemStack in the constructor, so instances are safe to share
+		// between the dying player and the respawned one without copying again.
+		this.rarityKeep$savedInventory.addAll(inventoryStacks);
+		this.rarityKeep$savedCompatStacks.addAll(compatStacks);
 		if (!compatStacks.isEmpty()) {
 			this.rarityKeep$compatRestorePasses = 0;
 		}
